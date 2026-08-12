@@ -11,33 +11,56 @@ import kotlinx.coroutines.runBlocking
 
 class CallScreeningServiceImpl : CallScreeningService() {
     override fun onScreenCall(callDetails: Call.Details) {
-        val allow = CallResponse.Builder().setDisallowCall(false).setRejectCall(false).setSkipCallLog(false).setSkipNotification(false).build()
+        val allow = allowResponse()
         try {
             val app = application as CallFilterApplication
             val raw = callDetails.handle?.schemeSpecificPart
-            val normaliser = NumberNormaliser()
-            val number = normaliser.normaliseCompleteNumber(raw.orEmpty())
             val blockPrivate = runBlocking { app.settingsRepository.blockPrivateNumbers.first() }
+
             if (raw.isNullOrBlank()) {
-                respondToCall(callDetails, if (blockPrivate) blockResponse() else allow)
+                if (blockPrivate) recordAndBlock(app, null, null, callDetails) else respondToCall(callDetails, allow)
                 return
             }
+
+            val number = NumberNormaliser().normaliseCompleteNumber(raw)
             if (number == null) {
                 respondToCall(callDetails, allow)
                 return
             }
-            val rules = runBlocking { app.ruleRepository.enabledRules() }
-            val matched = RuleMatcher().findMatch(number, rules)
-            if (matched != null) {
-                runBlocking {
-                    if (app.settingsRepository.historyEnabled.first()) {
-                        app.database.blockedCallDao().insert(BlockedCallEntity(phoneNumber = number, ruleId = matched.id))
-                        app.database.blockedCallDao().trimTo()
-                    }
-                }
-                respondToCall(callDetails, blockResponse())
-            } else respondToCall(callDetails, allow)
-        } catch (_: Exception) { respondToCall(callDetails, allow) }
+
+            val matched = RuleMatcher().findMatch(number, runBlocking { app.ruleRepository.enabledRules() })
+            if (matched == null) {
+                respondToCall(callDetails, allow)
+                return
+            }
+
+            recordAndBlock(app, number, matched.id, callDetails)
+        } catch (_: Exception) {
+            respondToCall(callDetails, allow)
+        }
     }
-    private fun blockResponse(): CallResponse = CallResponse.Builder().setDisallowCall(true).setRejectCall(true).setSkipCallLog(false).setSkipNotification(true).build()
+
+    private fun recordAndBlock(app: CallFilterApplication, number: String?, ruleId: Long?, callDetails: Call.Details) {
+        runBlocking {
+            if (app.settingsRepository.historyEnabled.first()) {
+                app.database.blockedCallDao().insert(BlockedCallEntity(phoneNumber = number ?: "Private/unknown", ruleId = ruleId))
+                app.database.blockedCallDao().trimTo()
+            }
+        }
+        respondToCall(callDetails, blockResponse())
+    }
+
+    private fun allowResponse(): CallResponse = CallResponse.Builder()
+        .setDisallowCall(false)
+        .setRejectCall(false)
+        .setSkipCallLog(false)
+        .setSkipNotification(false)
+        .build()
+
+    private fun blockResponse(): CallResponse = CallResponse.Builder()
+        .setDisallowCall(true)
+        .setRejectCall(true)
+        .setSkipCallLog(false)
+        .setSkipNotification(true)
+        .build()
 }
