@@ -18,8 +18,12 @@ class CallScreeningServiceImpl : CallScreeningService() {
             val normaliser = NumberNormaliser()
             val number = normaliser.normaliseCompleteNumber(raw.orEmpty())
             val blockPrivate = runBlocking { app.settingsRepository.blockPrivateNumbers.first() }
-            if (number == null) {
+            if (raw.isNullOrBlank()) {
                 respondToCall(callDetails, if (blockPrivate) blockResponse() else allow)
+                return
+            }
+            if (number == null) {
+                respondToCall(callDetails, allow)
                 return
             }
             val rules = runBlocking { app.ruleRepository.enabledRules() }

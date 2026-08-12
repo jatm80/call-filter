@@ -3,7 +3,7 @@ package com.jatm.callfilter.data
 import android.content.Context
 import androidx.room.*
 
-@Database(entities = [RuleEntity::class, BlockedCallEntity::class], version = 1, exportSchema = true)
+@Database(entities = [RuleEntity::class, BlockedCallEntity::class], version = 1, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun ruleDao(): RuleDao

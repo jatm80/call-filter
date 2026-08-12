@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:name=".CallFilterApplication" android:allowBackup="true" android:theme="@style/Theme.CallFilter" android:label="Call Filter" android:supportsRtl="true">
+    <application android:name=".CallFilterApplication" android:allowBackup="false" android:theme="@style/Theme.CallFilter" android:label="Call Filter" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
