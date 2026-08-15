@@ -1,40 +1,41 @@
 # Australian Call Filter
 
-A local-only Android call screening app for personal Australian exact-number and prefix blocking.
+Australian Call Filter is an open source Android app that helps you block unwanted calls from Australian numbers. Create exact number or prefix rules and keep your rules and call history on your device.
 
-## Properties
+## Features
 
-- Kotlin + Jetpack Compose
-- Android 10+ / API 29+
-- Uses Android `CallScreeningService`
-- Room for rules/history, DataStore for settings
-- libphonenumber for complete-number normalisation
-- No backend, account, analytics, ads, telemetry, WebView, or Internet permission
+* Built with Kotlin and Jetpack Compose
+* Supports Android 10 and later
+* Uses Android's `CallScreeningService`
+* Stores rules and settings on the device with Room and DataStore
+* Normalises complete numbers with libphonenumber
+* Includes no account, backend, analytics, advertising, telemetry, WebView, or Internet permission
 
-## Development note
+## Development
 
-This repository is intentionally scaffolded so GitHub Actions runs Gradle on Ubuntu. The initial local authoring environment did not include a Gradle wrapper or Android SDK, so CI is the compile/test authority.
+GitHub Actions builds, tests, and lints the project on Ubuntu. CI is the build authority because this repository does not include a Gradle wrapper or Android SDK.
 
 ## Release signing
 
-Tag pushes matching `v*` run the release workflow. Before the first release, create a protected GitHub Actions environment named `release`, place the signing secrets in that environment, require a release maintainer's approval, and configure deployment rules to allow only protected `v*` tags. Protect the `v*` tag pattern so only release maintainers can create or update release tags. To publish a signed APK, configure these environment secrets:
+Pushing a `v*` tag starts the release workflow. Before the first release, create a protected GitHub Actions environment named `release`. Store the signing secrets in that environment, require approval from a release maintainer, and allow only protected `v*` tags. Restrict creation and updates of `v*` tags to release maintainers.
 
-- `ANDROID_KEYSTORE_BASE64`: base64-encoded release keystore file
-- `ANDROID_KEYSTORE_PASSWORD`: keystore password
-- `ANDROID_KEY_ALIAS`: signing key alias
-- `ANDROID_KEY_PASSWORD`: signing key password
+Configure these environment secrets:
 
-The release job runs tests and lint, builds `assembleRelease`, then uploads both `call-filter-<version>.apk` and `call-filter-<version>.apk.sha256` to the GitHub release.
+* `ANDROID_KEYSTORE_BASE64`: Base64 encoded release keystore
+* `ANDROID_KEYSTORE_PASSWORD`: Keystore password
+* `ANDROID_KEY_ALIAS`: Signing key alias
+* `ANDROID_KEY_PASSWORD`: Signing key password
 
-## Physical device acceptance checklist
+The workflow runs tests and lint, builds the signed APK, and publishes `call-filter-<version>.apk` with its SHA 256 checksum to GitHub Releases.
 
-Before personal production use, sideload the signed APK and verify:
+## Before release
 
-- Role request grants and removes Android call-screening role correctly.
-- Exact blocked Australian mobile and landline numbers are rejected.
-- Prefix/range rules block matching callers and allow non-matching callers.
-- Private/unknown callers follow the private-number setting.
-- Disabled rules do not block.
-- Blocked-call history records when enabled and stops recording when disabled.
-- Calls fail open if the role is removed, the app is upgraded, force-stopped, battery-saver restricted, or the device is locked/rebooted.
-- DND/contact/international/OEM-specific behaviour is documented as pass/fail notes or GitHub issues.
+Install the signed APK on a physical device and confirm the following:
+
+* The call screening role can be enabled and removed.
+* Exact number and prefix rules block matching Australian calls only.
+* Private and unknown callers follow the selected setting.
+* Disabled rules do not block calls.
+* Call history is recorded only when enabled and can be cleared.
+* Calls are allowed if the role is removed, the app is updated or stopped, battery saver restricts it, or the device is locked or restarted.
+* Device specific behaviour for Do Not Disturb, contacts, and international calls is recorded in GitHub issues.
