@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                 deleteRule = { rule -> lifecycleScope.launch { ruleRepository.delete(rule) } },
                 setBlockPrivate = { value -> lifecycleScope.launch { settingsRepository.setBlockPrivateNumbers(value) } },
                 setHistoryEnabled = { value -> lifecycleScope.launch { settingsRepository.setHistoryEnabled(value) } },
+                clearHistory = { lifecycleScope.launch { (application as CallFilterApplication).database.blockedCallDao().clear() } },
             )
         }
     }
@@ -67,6 +68,7 @@ fun AppUi(
     deleteRule: (Rule) -> Unit = {},
     setBlockPrivate: (Boolean) -> Unit = {},
     setHistoryEnabled: (Boolean) -> Unit = {},
+    clearHistory: () -> Unit = {},
 ) {
     val rules by repository?.observeRules()?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
     val blockPrivate by settingsRepository?.blockPrivateNumbers?.collectAsStateWithLifecycle(false) ?: remember { mutableStateOf(false) }
@@ -117,7 +119,7 @@ fun AppUi(
                 pendingBroadRule?.let { rule -> OutlinedButton(onClick = { addRule(rule); input = ""; warning = null; pendingBroadRule = null }) { Text("Add anyway") } }
             }
         }
-        item { SettingsSection(blockPrivate, historyEnabled, setBlockPrivate, setHistoryEnabled) }
+        item { SettingsSection(blockPrivate, historyEnabled, setBlockPrivate, setHistoryEnabled, clearHistory) }
         item { Text("Rules", style = MaterialTheme.typography.titleMedium) }
         items(rules, key = { it.id }) { rule -> RuleRow(rule, toggleRule, deleteRule) }
         item { Text("Blocked history", style = MaterialTheme.typography.titleMedium) }
@@ -136,6 +138,7 @@ private fun SettingsSection(
     historyEnabled: Boolean,
     setBlockPrivate: (Boolean) -> Unit,
     setHistoryEnabled: (Boolean) -> Unit,
+    clearHistory: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Settings", style = MaterialTheme.typography.titleMedium)
@@ -147,6 +150,7 @@ private fun SettingsSection(
             Text("Record blocked-call history", modifier = Modifier.weight(1f))
             Switch(checked = historyEnabled, onCheckedChange = setHistoryEnabled)
         }
+        TextButton(onClick = clearHistory) { Text("Clear blocked-call history") }
     }
 }
 
