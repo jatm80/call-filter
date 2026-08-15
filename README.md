@@ -17,7 +17,7 @@ This repository is intentionally scaffolded so GitHub Actions runs Gradle on Ubu
 
 ## Release signing
 
-Tag pushes matching `v*` run the release workflow. To publish a signed APK, configure these GitHub Actions secrets first:
+Tag pushes matching `v*` run the release workflow. Before the first release, create a protected GitHub Actions environment named `release`, place the signing secrets in that environment, require a release maintainer's approval, and configure deployment rules to allow only protected `v*` tags. Protect the `v*` tag pattern so only release maintainers can create or update release tags. To publish a signed APK, configure these environment secrets:
 
 - `ANDROID_KEYSTORE_BASE64`: base64-encoded release keystore file
 - `ANDROID_KEYSTORE_PASSWORD`: keystore password
