@@ -3,51 +3,46 @@ package com.jatm.callfilter.screening
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import com.jatm.callfilter.CallFilterApplication
-import com.jatm.callfilter.data.BlockedCallEntity
 import com.jatm.callfilter.domain.NumberNormaliser
 import com.jatm.callfilter.domain.RuleMatcher
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 
 class CallScreeningServiceImpl : CallScreeningService() {
+    private val normaliser = NumberNormaliser()
+    private val matcher = RuleMatcher()
     override fun onScreenCall(callDetails: Call.Details) {
         val allow = allowResponse()
         try {
             val app = application as CallFilterApplication
+            // State is maintained asynchronously by the application. Never block this callback on storage.
+            val state = app.screeningStateRepository.state.value
             val raw = callDetails.handle?.schemeSpecificPart
-            val blockPrivate = runBlocking { app.settingsRepository.blockPrivateNumbers.first() }
 
             if (raw.isNullOrBlank()) {
-                if (blockPrivate) recordAndBlock(app, null, null, callDetails) else respondToCall(callDetails, allow)
+                if (state.blockPrivateNumbers) recordAndBlock(app, null, null, state.historyEnabled, callDetails) else respondToCall(callDetails, allow)
                 return
             }
 
-            val number = NumberNormaliser().normaliseCompleteNumber(raw)
+            val number = normaliser.normaliseCompleteNumber(raw)
             if (number == null) {
                 respondToCall(callDetails, allow)
                 return
             }
 
-            val matched = RuleMatcher().findMatch(number, runBlocking { app.ruleRepository.enabledRules() })
+            val matched = matcher.findMatch(number, state.enabledRules)
             if (matched == null) {
                 respondToCall(callDetails, allow)
                 return
             }
 
-            recordAndBlock(app, number, matched.id, callDetails)
+            recordAndBlock(app, number, matched.id, state.historyEnabled, callDetails)
         } catch (_: Exception) {
             respondToCall(callDetails, allow)
         }
     }
 
-    private fun recordAndBlock(app: CallFilterApplication, number: String?, ruleId: Long?, callDetails: Call.Details) {
-        runBlocking {
-            if (app.settingsRepository.historyEnabled.first()) {
-                app.database.blockedCallDao().insert(BlockedCallEntity(phoneNumber = number ?: "Private/unknown", ruleId = ruleId))
-                app.database.blockedCallDao().trimTo()
-            }
-        }
+    private fun recordAndBlock(app: CallFilterApplication, number: String?, ruleId: Long?, historyEnabled: Boolean, callDetails: Call.Details) {
         respondToCall(callDetails, blockResponse())
+        if (historyEnabled) app.recordBlockedCall(number, ruleId)
     }
 
     private fun allowResponse(): CallResponse = CallResponse.Builder()
