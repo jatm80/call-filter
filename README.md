@@ -15,6 +15,12 @@ Australian Call Filter is an open source Android app that helps you block unwant
 
 GitHub Actions builds, tests, and lints the project on Ubuntu. CI is the build authority because this repository does not include a Gradle wrapper or Android SDK.
 
+## Contributing
+
+Contributions are welcome. Please open an issue to discuss significant changes before starting work. For a code change, fork the repository, create a focused branch, make and test your change, then open a pull request against `main`.
+
+Keep pull requests small and clearly describe the problem, the change, and how you tested it. Do not include secrets, personal call data, or generated release files.
+
 ## Release signing
 
 Pushing a `v*` tag starts the release workflow. Before the first release, create a protected GitHub Actions environment named `release`. Store the signing secrets in that environment, require approval from a release maintainer, and allow only protected `v*` tags. Restrict creation and updates of `v*` tags to release maintainers.
