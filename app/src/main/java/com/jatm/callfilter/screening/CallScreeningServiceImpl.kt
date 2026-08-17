@@ -35,7 +35,8 @@ class CallScreeningServiceImpl : CallScreeningService() {
             }
 
             recordAndBlock(app, number, matched.id, state.historyEnabled, callDetails)
-        } catch (_: Exception) {
+        } catch (exception: Exception) {
+            (application as? CallFilterApplication)?.diagnostics?.record("Call screening failed open", exception)
             respondToCall(callDetails, allow)
         }
     }

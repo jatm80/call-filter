@@ -9,7 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -21,12 +21,13 @@ import com.jatm.callfilter.data.RuleRepository
 import com.jatm.callfilter.domain.Rule
 import com.jatm.callfilter.domain.RuleType
 import com.jatm.callfilter.settings.SettingsRepository
+import com.jatm.callfilter.ui.formatBlockedCallTimestamp
+import com.jatm.callfilter.ui.historyItemKey
 import com.jatm.callfilter.ui.RuleEditorController
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
+
 
 class MainActivity : ComponentActivity() {
     private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
@@ -50,6 +51,8 @@ class MainActivity : ComponentActivity() {
                 setBlockPrivate = { value -> lifecycleScope.launch { settingsRepository.setBlockPrivateNumbers(value) } },
                 setHistoryEnabled = { value -> lifecycleScope.launch { settingsRepository.setHistoryEnabled(value) } },
                 clearHistory = { lifecycleScope.launch { (application as CallFilterApplication).database.blockedCallDao().clear() } },
+                readDiagnostics = { (application as CallFilterApplication).diagnostics.readText() },
+                clearDiagnostics = { (application as CallFilterApplication).diagnostics.clear() },
             )
         }
     }
@@ -72,6 +75,8 @@ fun AppUi(
     setBlockPrivate: (Boolean) -> Unit = {},
     setHistoryEnabled: (Boolean) -> Unit = {},
     clearHistory: () -> Unit = {},
+    readDiagnostics: () -> String = { "Diagnostics are unavailable in preview." },
+    clearDiagnostics: () -> Unit = {},
 ) {
     val rules by repository?.observeRules()?.collectAsStateWithLifecycle(emptyList()) ?: remember { mutableStateOf(emptyList()) }
     val blockPrivate by settingsRepository?.blockPrivateNumbers?.collectAsStateWithLifecycle(false) ?: remember { mutableStateOf(false) }
@@ -82,6 +87,8 @@ fun AppUi(
     var error by remember { mutableStateOf<String?>(null) }
     var warning by remember { mutableStateOf<String?>(null) }
     var pendingBroadRule by remember { mutableStateOf<Rule?>(null) }
+    var diagnosticsVisible by remember { mutableStateOf(false) }
+    var diagnosticsText by remember { mutableStateOf("") }
     val controller = remember { RuleEditorController() }
 
     fun validateAndAdd(addAnyway: Boolean = false) {
@@ -124,15 +131,42 @@ fun AppUi(
         }
         item { SettingsSection(blockPrivate, historyEnabled, setBlockPrivate, setHistoryEnabled, clearHistory) }
         item { Text("Rules", style = MaterialTheme.typography.titleMedium) }
-        items(rules, key = { it.id }) { rule -> RuleRow(rule, toggleRule, deleteRule) }
+        itemsIndexed(rules, key = { index, rule -> if (rule.id > 0) "rule-${rule.id}" else "rule-fallback-$index-${rule.value}" }) { _, rule -> RuleRow(rule, toggleRule, deleteRule) }
         item { Text("Blocked history", style = MaterialTheme.typography.titleMedium) }
         if (blockedCalls.isEmpty()) {
             item { Text(if (historyEnabled) "No blocked calls recorded yet." else "History recording is off.") }
         } else {
-            items(blockedCalls, key = { it.id }) { call -> HistoryRow(call) }
+            itemsIndexed(blockedCalls, key = { index, call -> historyItemKey(call, index) }) { _, call -> HistoryRow(call) }
         }
+        item { DiagnosticsSection(diagnosticsVisible, diagnosticsText, onToggle = {
+            val newVisible = !diagnosticsVisible
+            diagnosticsVisible = newVisible
+            if (newVisible) diagnosticsText = readDiagnostics()
+        }, onRefresh = { diagnosticsText = readDiagnostics() }, onClear = { clearDiagnostics(); diagnosticsText = readDiagnostics() }) }
         item { Text("Everything stays on this phone. No Internet permission is requested.", style = MaterialTheme.typography.bodySmall) }
     } } }
+}
+
+@Composable
+private fun DiagnosticsSection(
+    visible: Boolean,
+    text: String,
+    onToggle: () -> Unit,
+    onRefresh: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+        Text("Local app diagnostics only; nothing is uploaded.", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onToggle) { Text(if (visible) "Hide logs" else "View logs") }
+            if (visible) {
+                OutlinedButton(onClick = onRefresh) { Text("Refresh") }
+                OutlinedButton(onClick = onClear) { Text("Clear") }
+            }
+        }
+        if (visible) Text(text, style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -171,6 +205,6 @@ private fun RuleRow(rule: Rule, onToggle: (Rule) -> Unit, onDelete: (Rule) -> Un
 private fun HistoryRow(call: BlockedCallEntity) {
     Column {
         Text(call.phoneNumber)
-        Text(DateFormat.getDateTimeInstance().format(Date(call.timestamp)), style = MaterialTheme.typography.bodySmall)
+        Text(formatBlockedCallTimestamp(call.timestamp), style = MaterialTheme.typography.bodySmall)
     }
 }
